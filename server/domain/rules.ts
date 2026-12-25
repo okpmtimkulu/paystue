@@ -29,7 +29,7 @@ with p as (
   from payments p join batches b on b.id = p.batch_id join beneficiaries s on s.id = p.student_id join beneficiaries y on y.id = p.payee_id
   join funders f on f.code = p.funder left join bank_accounts a on a.beneficiary_id = p.payee_id and a.is_current
   where p.batch_id = $1 and p.status in ('HELD','PENDING')
-), live as (
+), live as not materialized ( -- looked up by index: a peak file must not compare every payment with every other
   select id, instruction_ref, student_id, payee_id, category, period, status, duplicate_cleared from payments where status in ('HELD','PENDING','SUBMITTED','PAID')
 )
 select distinct on (p.id) p.id, 'DUPLICATE_PAYMENT' as rule, 'Matches ' || o.instruction_ref || ' (' || lower(o.status) || ')' as detail, o.id as related
@@ -83,6 +83,8 @@ export async function validateBatch(q: Q, batchId: string): Promise<{ checked: n
   await q.query('select pg_advisory_xact_lock(7002)'); // one validation at a time, so two batches cannot miss each other's duplicates
   const s = await getSettings(q), now = clock.now();
   const severity = JSON.stringify(Object.fromEntries(Object.entries(RULES).map(([k, v]) => [k, v.severity])));
+  // The rows of a big file were added in this same transaction, so the planner has no statistics for them yet.
+  if ((await q.one('select count(*) as n from payments where batch_id = $1', [batchId])).n > 500) await q.query('analyze payments');
   await q.query('create temp table if not exists findings (payment_id bigint, rule text, detail text, related bigint) on commit drop');
   await q.query('delete from findings');
   await q.query(`insert into findings ${FINDINGS}`, [batchId, now, s.bankChangeHoldDays, JSON.stringify(s.limits)]);

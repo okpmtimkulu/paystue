@@ -1,0 +1,14 @@
+﻿Detected,Level,Reference,Student,Category,Period,Amount,What matched,Outcome,Decided by,Reason given
+2026-12-25T19:02:20.550Z,Payment,T20261225-90001,26010610,TRANSPORT,2026-12,750.00,Matches T20261225-00004 (held),"Held, awaiting decision",,
+2026-11-01T04:05:00.000Z,Payment,M202611-D130,26010403,MEAL,2026-11,1650.00,Matches M202611-00131 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"
+2026-11-01T04:05:00.000Z,Payment,M202611-D15,26010046,MEAL,2026-11,1650.00,Matches M202611-00016 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"
+2026-09-01T04:05:00.000Z,Payment,M202609-D15,26010046,MEAL,2026-09,1650.00,Matches M202609-00016 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"
+2026-09-01T04:05:00.000Z,Payment,M202609-D130,26010403,MEAL,2026-09,1650.00,Matches M202609-00131 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"
+2026-07-01T04:05:00.000Z,Payment,M202607-D15,26010046,MEAL,2026-07,1650.00,Matches M202607-00016 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"
+2026-07-01T04:05:00.000Z,Payment,M202607-D130,26010403,MEAL,2026-07,1650.00,Matches M202607-00131 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"
+2026-05-01T06:05:00.000Z,Instruction,T202605-00001,,,,,This instruction reference was already used (file PAY-202605-BUS),Record refused,PayStue engine,
+2026-05-01T04:05:00.000Z,Payment,M202605-D130,26010394,MEAL,2026-05,1650.00,Matches M202605-00131 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"
+2026-05-01T04:05:00.000Z,Payment,M202605-D15,26010046,MEAL,2026-05,1650.00,Matches M202605-00016 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"
+2026-04-01T04:31:00.000Z,File,PAY-202604-MEAL,,,,691350.00,DUPLICATE_FILE: this content was already accepted as PAY-202604-MEAL on 2026-04-01 04:05 UTC,File refused,PayStue engine,
+2026-03-01T04:05:00.000Z,Payment,M202603-D130,26010391,MEAL,2026-03,1650.00,Matches M202603-00131 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"
+2026-03-01T04:05:00.000Z,Payment,M202603-D15,26010046,MEAL,2026-03,1650.00,Matches M202603-00016 (held),Rejected,Nokuthula Dlamini,"Second instruction for the same month, confirmed with the Bursary Office"

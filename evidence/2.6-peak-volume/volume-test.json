@@ -1,0 +1,97 @@
+{
+  "notes": [
+    "TEST RESULT, NOT PRODUCTION STATISTICS. Synthetic people, simulated bank. Run 2026-12-25.",
+    "PostgreSQL 16.16 (Ubuntu 16.16-0ubuntu0.24.04.1), Node v22.24.0, 4 CPU cores, 16 GB memory, one machine.",
+    "29 501 payments worth R 213 645 000.00 went from sealed file to settled and reconciled in 19.4 seconds of processing, waiting for a real bank excluded."
+  ],
+  "steps": [
+    {
+      "step": "Receive, decrypt and check MASTER",
+      "records": 12550,
+      "amount": 0,
+      "seconds": 13.391930282999999,
+      "rate": 937
+    },
+    {
+      "step": "Verify the remaining bank accounts",
+      "records": 7550,
+      "amount": 0,
+      "seconds": 6.929269113,
+      "rate": 1090
+    },
+    {
+      "step": "Receive, decrypt and check MEALS",
+      "records": 12500,
+      "amount": 2062500000,
+      "seconds": 2.193679246,
+      "rate": 5698
+    },
+    {
+      "step": "Receive, decrypt and check ACCOMMODATION",
+      "records": 5000,
+      "amount": 2250000000,
+      "seconds": 1.0190282289999995,
+      "rate": 4907
+    },
+    {
+      "step": "Receive, decrypt and check BOOKS-AND-R105M",
+      "records": 12001,
+      "amount": 17052000000,
+      "seconds": 2.137740249999999,
+      "rate": 5614
+    },
+    {
+      "step": "Two people approve each batch",
+      "records": 29501,
+      "amount": 21364500000,
+      "seconds": 0.32225920699999916,
+      "rate": 91544
+    },
+    {
+      "step": "Release, bank files, settle, ledger, SMS, status files",
+      "records": 29501,
+      "amount": 21364500000,
+      "seconds": 13.509630986,
+      "rate": 2184
+    },
+    {
+      "step": "Prepare the monthly reconciliation",
+      "records": 29501,
+      "amount": 21364500000,
+      "seconds": 0.26477737299999715,
+      "rate": 111418
+    }
+  ],
+  "reads": [
+    {
+      "page": "Overview",
+      "median": 44,
+      "slowest": 66
+    },
+    {
+      "page": "Payment list",
+      "median": 23,
+      "slowest": 26
+    },
+    {
+      "page": "Search by name",
+      "median": 146,
+      "slowest": 149
+    },
+    {
+      "page": "Batch detail",
+      "median": 47,
+      "slowest": 51
+    },
+    {
+      "page": "Funding",
+      "median": 37,
+      "slowest": 38
+    },
+    {
+      "page": "Status report, 29501 rows, CSV",
+      "median": 293,
+      "slowest": 306
+    }
+  ]
+}
