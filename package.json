@@ -1,0 +1,57 @@
+{
+  "name": "paystue",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Student allowance disbursement and accommodation payment platform (UNIVEN tender FIN/01/2026)",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "dev": "node scripts/dev.ts",
+    "start": "node server/index.ts",
+    "build": "vite build web",
+    "typecheck": "tsc -p tsconfig.json && tsc -p web/tsconfig.json",
+    "test": "node --test --test-concurrency=2 'tests/*.test.ts'",
+    "seed": "node scripts/seed.ts",
+    "demo": "npm run build && node scripts/seed.ts --if-empty && node server/index.ts",
+    "bench": "node scripts/bench.ts",
+    "evidence": "node scripts/evidence.ts",
+    "its": "node scripts/its-client.ts",
+    "keys": "node scripts/keys.ts",
+    "admin": "node scripts/create-admin.ts"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@fastify/cookie": "^11.1.6",
+    "@fastify/helmet": "^13.2.1",
+    "@fastify/rate-limit": "^11.3.1",
+    "@fastify/static": "^11.0.0",
+    "fast-xml-parser": "^5.12.2",
+    "fastify": "^5.12.10",
+    "fflate": "^0.8.4",
+    "jose": "^6.3.1",
+    "openpgp": "^6.3.3",
+    "pdfkit": "^0.21.0",
+    "pg": "^8.23.1",
+    "qrcode": "^1.5.4",
+    "write-excel-file": "^4.1.23",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-mono": "^6.0.0",
+    "@fontsource-variable/atkinson-hyperlegible-next": "^6.0.0",
+    "@types/node": "^26.6.12",
+    "@types/pdfkit": "^0.17.7",
+    "@types/pg": "^8.23.1",
+    "@types/qrcode": "^1.5.6",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router-dom": "^7.18.8",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  }
+}
