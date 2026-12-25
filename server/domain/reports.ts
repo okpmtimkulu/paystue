@@ -15,6 +15,9 @@ const c = (key: string, label: string, type: ColType, about: string): Column => 
 const day = (col: string) => `${col} >= $1::date and ${col} < $2::date + 1`;
 const PAY_STATUS = `case p.status when 'PAID' then 'Successful' when 'FAILED' then 'Failed' when 'REJECTED' then 'Rejected' when 'REVERSED' then 'Reversed' when 'REFUNDED' then 'Refunded' else 'Pending' end`;
 
+/** Held payments carry control codes; reports show their names. */
+export const reasonText = (r: string | null) => (r && r.split(', ').every((x) => x in RULES) ? r.split(', ').map((x) => RULES[x as keyof typeof RULES].title).join(', ') : r);
+
 export const REPORTS: Report[] = [
   {
     id: 'funds', title: 'Funds loaded and used', about: 'Money received, paid out and left for each funder, live from the ledger.', tender: 'S201 live reports; 4.1', params: ['from', 'to', 'funder'],
@@ -46,7 +49,7 @@ export const REPORTS: Report[] = [
        from payments p join batches b on b.id = p.batch_id join beneficiaries s on s.id = p.student_id join beneficiaries y on y.id = p.payee_id
        where ${day('p.created_at')} and ($3::text is null or p.funder = $3) and ($4::text is null or p.category = $4) and ($5::text is null or ${PAY_STATUS} = $5)
          and ($6::text is null or p.instruction_ref ilike '%' || $6 || '%' or s.external_no ilike $6 || '%' or s.name ilike '%' || $6 || '%' or y.name ilike '%' || $6 || '%') order by p.id desc`,
-      [p.from, p.to, p.funder ?? null, p.category ?? null, p.status ?? null, p.q || null]),
+      [p.from, p.to, p.funder ?? null, p.category ?? null, p.status ?? null, p.q || null]).then((rows) => rows.map((r) => ({ ...r, reason: reasonText(r.reason) }))),
   },
   {
     id: 'status-summary', title: 'Payment status summary', about: 'Counts and values by status and category.', tender: '2.5', params: ['from', 'to', 'funder'],

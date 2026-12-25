@@ -34,7 +34,7 @@ export interface Balances { trust: number; available: number; clearing: number; 
 export async function balances(q: Q, asOf?: string): Promise<Record<string, Balances>> {
   const rows = await q.all(
     `select e.funder, e.account, sum(e.amount)::bigint as total from ledger_entries e join journals j on j.id = e.journal_id
-     where $1::date is null or j.effective_date <= $1::date group by 1, 2`, [asOf ?? null]);
+     where $1::date is null or j.effective_date <= $1::date group by 1, 2 order by 1, 2`, [asOf ?? null]);
   const out: Record<string, Balances> = {};
   for (const r of rows) {
     const b = (out[r.funder] ??= { trust: 0, available: 0, clearing: 0, vouchers: 0 });

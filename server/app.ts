@@ -60,7 +60,8 @@ export async function buildApp(s: Services): Promise<FastifyInstance> {
     hsts: config.publicUrl.startsWith('https'),
   });
   await app.register(cookie);
-  await app.register(rateLimit, { max: 600, timeWindow: '1 minute' });
+  // A whole campus can share one address, so signed-in people are limited by session. Sign-in has its own limits per account.
+  await app.register(rateLimit, { max: (r) => (r.session ? 600 : 6000), keyGenerator: (r) => r.session?.tokenHash ?? r.ip, timeWindow: '1 minute' });
   app.decorateRequest('session', null);
   app.addContentTypeParser(['application/octet-stream', 'application/pgp-encrypted', 'text/plain', 'text/csv'], { parseAs: 'buffer' }, (_r, body, done) => done(null, body));
 

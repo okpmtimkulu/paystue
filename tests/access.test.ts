@@ -193,3 +193,17 @@ test('service desk, incidents, parallel run', async () => {
   const cmp = await w.ok('ops', 'POST', '/api/parallel?name=Week+1&period=2026-01', Buffer.from('ref,amount,status\nOWN-1-1,100.00,Paid\nOWN-1-2,201.00,Paid\nGHOST,5.00,Paid\n'), { 'content-type': 'text/csv' });
   assert.deepEqual([cmp.compared, cmp.matched, cmp.differences.map((d: any) => d.issue)], [3, 1, ['Amount differs', 'Not in PayStue']]);
 });
+
+test('a busy campus behind one address is not locked out, but guessing on one account is', async () => {
+  // Every request below comes from the same address.
+  const ask = async (number: string) => (await w.send(null, 'POST', '/api/auth/otp/request', { number })).statusCode;
+  assert.deepEqual([...new Set(await Promise.all(Array.from({ length: 200 }, (_, i) => ask(`2799${String(i).padStart(4, '0')}`))))], [200]);
+  const same: number[] = []; for (let i = 0; i < 7; i++) same.push(await ask('27990000'));
+  assert.equal(same.at(-1), 429, 'one number is limited');
+  const guesses: number[] = []; for (let i = 0; i < 12; i++) guesses.push((await w.send(null, 'POST', '/api/auth/login', { email: 'nobody@univen.example', password: 'wrong', code: '000000' })).statusCode);
+  assert.equal(guesses[0], 401); assert.equal(guesses.at(-1), 429, 'one account is limited');
+  assert.equal((await w.send(null, 'POST', '/api/auth/login', { email: 'someone.else@univen.example', password: 'wrong', code: '000000' })).statusCode, 401, 'others are not affected');
+  // A made-up session cookie does not buy a fresh allowance.
+  const r = await w.app.inject({ method: 'GET', url: '/api/me', cookies: { [COOKIE]: 'made-up' } });
+  assert.equal(r.headers['x-ratelimit-limit'], '6000');
+});

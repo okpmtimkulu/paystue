@@ -19,8 +19,8 @@ import { adviseDeposit, decideRefund, redeemVoucher, requestRecall, requestRefun
 import { emitReconFile, receiveFile } from '../server/h2h/gateway.ts';
 import { generateKeys, seal } from '../server/h2h/pgp.ts';
 import { tick, type Services } from '../server/jobs.ts';
-import { decrypt, encrypt, hashPassword, newTotpSecret } from '../server/lib/crypto.ts';
-import { addDays, addMonths, clock, luhn, periodRange, plainAmount, rand, zaDate } from '../server/lib/util.ts';
+import { decrypt, encrypt, hashPassword, idIndex, newTotpSecret } from '../server/lib/crypto.ts';
+import { addMonths, clock, luhn, periodRange, plainAmount, rand, zaDate } from '../server/lib/util.ts';
 import { DEMO_PASSWORD } from '../server/routes/auth.ts';
 
 let s0 = 20260206;
@@ -54,6 +54,7 @@ export async function seed(db: Db, log = (_: string) => {}) {
     actors[key] = { id, name, role };
   }
   const { maker, app1, app2, ops, ops2, admin } = actors;
+  await db.query('insert into watchlist (name, id_number_hash, source) select l.name, l.hash, l.source from jsonb_to_recordset($1::jsonb) as l(name text, hash text, source text)', [JSON.stringify(['8001015009087', '7506120042083', '9002285800089'].map((n, i) => ({ name: `Sample listed person ${i + 1}`, hash: idIndex(n), source: 'Synthetic screening list' })))]);
   await db.query(`insert into funders (code, name) values ('NSFAS', 'National Student Financial Aid Scheme'), ('UNIVEN', 'University bursaries and fees'), ('SETA', 'Sector training bursaries')`);
   // The tender's own R1.00 illustration (C2.4), not a price offer.
   for (const i of ['MEAL', 'ACCOMMODATION', 'TRANSPORT', 'BOOKS', 'TUITION', 'URGENT', 'AUDIT_SUPPORT', 'CASH_ALTERNATIVE', 'NOTIFICATION', 'VERIFICATION', 'RETURNED', 'REVERSED_BEFORE', 'REVERSED_AFTER'])
@@ -166,6 +167,7 @@ export async function seed(db: Db, log = (_: string) => {}) {
         when(`${m}-0${int(4, 9)}`, hm(int(9, 17), int(0, 59)), () => redeemVoucher(db, { voucherNo: v.voucher_no, pin: decrypt(v.secret_enc), outlet }));
       }
     });
+    engine(`${m}-10`, '08:30:00');
     // Returned payments: the student corrects the account and is paid again, or the money goes back to the funder.
     const returned = () => db.all(`select p.id, p.payee_id, p.funder, y.name from payments p join beneficiaries y on y.id = p.payee_id where p.period = $1 and p.method = 'EFT' and p.status = 'FAILED' and p.reissue_of is null and not exists (select 1 from payments r where r.reissue_of = p.id) order by p.id`, [m]);
     // Students whose account could not be verified are asked for new details; most answer within a few months.
@@ -183,7 +185,7 @@ export async function seed(db: Db, log = (_: string) => {}) {
     } else when(`${m}-10`, '10:00:00', async () => {
       const f = await returned(); if (f.length < 2) return;
       const r = await requestRefund(db, ops, { funder: f[0].funder, paymentIds: f.filter((x) => x.funder === f[0].funder).map((x) => x.id).slice(0, 2), reason: 'Students deregistered, funds due back to the funder' });
-      when(`${m}-10`, '14:00:00', () => decideRefund(db, app1, r.id, true));
+      when(`${m}-10`, '14:00:00', () => decideRefund(db, app1, r.id, true)); engine(`${m}-10`, '14:30:00');
     });
     if (k === 5 || k === 10) when(`${m}-08`, '11:00:00', async () => { const p = await db.one(`select id from payments where period = $1 and category = 'TRANSPORT' and status = 'PAID' order by id limit 1 offset 4`, [m]); await requestRecall(db, sv.rail, app1, p.id, 'Student moved into residence, transport no longer due'); });
     if (k === 6) when(`${m}-08`, '11:00:00', async () => {
@@ -203,6 +205,7 @@ export async function seed(db: Db, log = (_: string) => {}) {
     }
     const interest = int(180_000, 420_000); when(`${m}-27`, '08:00:00', () => adviseDeposit(db, ops2, { funder: 'UNIVEN', amount: interest, valueDate: `${m}-27`, bankReference: `INTEREST ${m}`, kind: 'INTEREST' }));
     if (m !== '2026-11') fund(next);
+    else { for (const [f, amount] of [['NSFAS', 600_000], ['UNIVEN', 90_000], ['SETA', 60_000]] as const) when('2026-11-24', '09:40:00', () => adviseDeposit(db, maker, { funder: f, amount: amount * 100, valueDate: '2026-11-25', bankReference: `UNIVEN ${f} RECESS` })); engine('2026-11-25', '11:00:00'); }
     if (m === '2026-02') when('2026-02-20', '10:00:00', async () => {
       const rows = await db.all(`select instruction_ref as ref, amount, status from payments where period = '2026-02' and category = 'MEAL' and reissue_of is null order by id`);
       const cmp = await compareParallel(db, rows.map((r, i) => ({ ref: r.ref, amount: i === 33 ? r.amount - 15_000 : r.amount, status: r.status === 'PAID' ? 'Paid' : 'Unpaid' })).concat([{ ref: 'M202602-99999', amount: 165_000, status: 'Paid' }]));
@@ -213,7 +216,7 @@ export async function seed(db: Db, log = (_: string) => {}) {
       const i = await logIncident(db, by, input);
       (['contained', 'university_notified', 'closed'] as const).forEach((step, j) => when(d, times[j + 1], () => stepIncident(db, by, i.id, step, step === 'closed' ? outcome : undefined)));
     });
-    if (k === 5) incident('2026-05-18', ops, { type: 'FRAUD', severity: 'HIGH', title: 'Suspected account takeover, three students', description: 'Three bank detail changes to accounts at one branch within ten minutes. All payments were held by the bank change control, no money left the trust account.', paymentsAffected: 3 }, ['14:20:00', '14:35:00', '15:05:00', '17:40:00'], 'SIM swap fraud against the students. Accounts restored, students briefed, numbers added to the watch list.');
+    if (k === 5) incident('2026-05-18', ops, { type: 'FRAUD', severity: 'HIGH', title: 'Suspected account takeover, three students', description: 'Three bank detail changes to accounts at one branch within ten minutes. All payments were held by the bank change control, no money left the trust account.', paymentsAffected: 3 }, ['14:20:00', '14:35:00', '15:05:00', '17:40:00'], 'SIM swap fraud against the students. Accounts restored and students briefed. The hold after a bank change stopped every payment.');
     if (k === 9) incident('2026-09-09', admin, { type: 'OUTAGE', severity: 'MEDIUM', title: 'Bank verification service slow for 40 minutes', description: 'The verification service timed out between 07:30 and 08:10. New accounts waited in the queue and were verified automatically when it recovered.' }, ['08:10:00', '08:15:00', '08:30:00', '11:00:00'], 'Upstream maintenance overran. Supplier now gives 48 hours notice.');
     engine(periodRange(m).to, '16:00:00');
 
@@ -232,7 +235,6 @@ export async function seed(db: Db, log = (_: string) => {}) {
   const today = zaDate(), period = today.slice(0, 7), tag = today.replaceAll('-', '');
   if (period > '2026-11') {
     const group = students.slice(0, 160), late = students.slice(200, 236);
-    for (const [f, amount] of [['NSFAS', 600_000], ['UNIVEN', 90_000], ['SETA', 60_000]] as const) await adviseDeposit(db, maker, { funder: f, amount: amount * 100, valueDate: addDays(today, -5) < `${period}-01` ? `${period}-01` : addDays(today, -5), bankReference: `UNIVEN ${f} ${tag}` });
     await tick(sv, steps);
     const moved = await db.one('select id, name from beneficiaries where external_no = $1', [late[12].no]);
     await changeBankDetails(db, simulatedAvs, { id: moved.id, name: moved.name, role: 'student' }, moved.id, { ...account(), holder: moved.name }, 'SELF_SERVICE');
