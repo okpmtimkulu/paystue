@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import { actorOf, need, parse } from '../app.ts';
 import { confirmCode } from '../domain/access.ts';
@@ -12,7 +12,7 @@ import { completeRecall, requestRecall } from '../domain/settlement.ts';
 import { getSettings } from '../domain/settings.ts';
 import type { Services } from '../jobs.ts';
 import { decrypt } from '../lib/crypto.ts';
-import { isDate, isPeriod, missing, parseAmount, periodRange, zaDate } from '../lib/util.ts';
+import { clock, isDate, isPeriod, missing, parseAmount, periodRange, zaDate } from '../lib/util.ts';
 import { statementPdf } from '../render/pdf.ts';
 
 const Id = z.object({ id: z.uuid() }), NumId = z.object({ id: z.coerce.number().int().positive() });
@@ -150,9 +150,15 @@ export default function (app: FastifyInstance, s: Services) {
       (select status from bank_accounts x where x.beneficiary_id = b.id order by captured_at desc limit 1) as latest_account_status ${from} where ${where} order by b.external_no limit 50 offset $4`, [...args, f.page * 50]);
     return { rows, total: (await db.one(`select count(*) as n ${from} where ${where}`, args)).n };
   });
+  /** Students may ask who looked at their record (POPIA). One line an hour per person is enough. */
+  const logView = (r: FastifyRequest, id: string, no: string) => db.tx(async (q) => {
+    const who = actorOf(r);
+    if (!(await q.first(`select 1 from audit_log where entity = 'beneficiary' and entity_id = $1 and action = 'beneficiary.viewed' and actor = $2 and role = $3 and at > $4`, [id, who.name, who.role, new Date(clock.now().getTime() - 3600_000)]))) await audit(q, who, 'beneficiary.viewed', 'beneficiary', id, { beneficiary: no });
+  });
   app.get('/api/beneficiaries/:id', need('read'), async (r) => {
     const { id } = parse(Id, r.params), b = await db.first('select * from beneficiaries where id = $1', [id]);
     if (!b) throw missing('Beneficiary');
+    await logView(r, id, b.external_no);
     const { id_number_enc, id_number_hash: _x, ...rest } = b, idNo = id_number_enc ? decrypt(id_number_enc) : null;
     const [accounts, payments, tickets] = await Promise.all([
       db.all(`select a.id, a.bank_name, a.branch_code, a.last4, a.account_type, a.holder_name, a.status, a.is_current, a.source, a.captured_by, a.captured_at, a.verified_at, v.outcome, v.reason, v.account_found, v.id_match, v.name_match, v.account_open, v.accepts_credits, v.provider_ref
@@ -184,6 +190,7 @@ export default function (app: FastifyInstance, s: Services) {
   app.get('/api/beneficiaries/:id/statement', need('read'), async (r, reply) => {
     const { id } = parse(Id, r.params), f = parse(z.object({ from: Day.default(`${zaDate().slice(0, 4)}-01-01`), to: Day.default(zaDate()), format: z.enum(['json', 'pdf']).default('json') }), r.query), st = await statement(db, id, f.from, f.to);
     if (!st) throw missing('Beneficiary');
+    await logView(r, id, st.who.external_no);
     if (f.format === 'json') return st;
     return reply.type('application/pdf').header('content-disposition', `attachment; filename="statement-${st.who.external_no}.pdf"`).send(await statementPdf(st));
   });

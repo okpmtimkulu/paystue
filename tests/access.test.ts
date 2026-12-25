@@ -70,7 +70,9 @@ test('students see only their own record, and change bank details with a second 
   assert.equal(done.outcome, 'VERIFIED');
   await w.upload(w.payFile('OWN-2', [{ student: 'A100', cat: 'TRANSPORT', amount: 100 }]));
   assert.match((await w.payment('OWN-2-1')).status_reason, /RECENT_BANK_CHANGE/);
+  await w.ok('ops', 'GET', `/api/beneficiaries/${s1}`); await w.ok('ops', 'GET', `/api/beneficiaries/${s1}`);
   const mine = JSON.parse((await as(cookie, 'GET', '/api/my/data')).body);
+  assert.deepEqual(mine.accessedBy.filter((x: any) => x.action === 'beneficiary.viewed').map((x: any) => x.actor), ['User ops'], 'the student sees who opened the record, once');
   assert.equal(mine.bankAccounts.length, 2);
   assert.ok(!JSON.stringify(mine).includes('A200'));
   await w.db.query('update beneficiaries set active=false where id=$1', [s1]);
